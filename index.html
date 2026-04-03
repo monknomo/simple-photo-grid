@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Grid Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+  :root {
+    --bg:        #0e0e0e;
+    --surface:   #1a1a1a;
+    --border:    #2e2e2e;
+    --amber:     #e8a830;
+    --amber-dim: rgba(232, 168, 48, 0.18);
+    --amber-glow:rgba(232, 168, 48, 0.06);
+    --text:      #c8c0b0;
+    --text-dim:  #5a5248;
+    --grid-line: rgba(232, 168, 48, 0.55);
+    --grid-sub:  rgba(232, 168, 48, 0.30);
+  }
+ 
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+ 
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+ 
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+    gap: 12px;
+  }
+ 
+  .title-block {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+  .title-block .label {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .title-block .name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--amber);
+  }
+ 
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+ 
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+  }
+  .ctrl-group .lbl {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .ctrl-group .val {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+    min-width: 20px;
+    text-align: center;
+  }
+ 
+  button.step {
+    background: none;
+    border: none;
+    color: var(--amber);
+    font-family: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+    opacity: 0.85;
+    transition: opacity 0.1s;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button.step:active { opacity: 1; }
+  button.step:disabled { opacity: 0.2; cursor: default; }
+ 
+  .color-swatches {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px 8px;
+  }
+  .color-swatches .lbl {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-right: 2px;
+  }
+  button.swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+    flex-shrink: 0;
+  }
+  button.swatch:active { transform: scale(0.88); }
+  button.swatch.active { border-color: var(--amber); }
+  button.swatch.sw-light   { background: #ffffff; }
+  button.swatch.sw-neutral { background: #e8a830; }
+  button.swatch.sw-dark    { background: #222222; box-shadow: 0 0 0 1px #555 inset; }
+  button.swatch.sw-pink    { background: #ff2d78; }
+ 
+  button.action {
+    background: var(--amber-dim);
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  button.action:active { background: rgba(232,168,48,0.32); }
+ 
+  /* ── BREADCRUMB ── */
+  #breadcrumb {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 18px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  #breadcrumb.visible { display: flex; }
+  #breadcrumb .crumb { color: var(--text-dim); }
+  #breadcrumb .crumb.active { color: var(--amber); }
+  #breadcrumb .sep { color: var(--border); }
+  #back-btn {
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 9px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  #back-btn:active { color: var(--amber); border-color: var(--amber); }
+ 
+  /* ── CANVAS AREA ── */
+  #canvas-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: var(--bg);
+    position: relative;
+  }
+ 
+  canvas {
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+  }
+ 
+  /* ── DROP ZONE ── */
+  #drop-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  #drop-zone .icon {
+    width: 72px;
+    height: 72px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface);
+  }
+  #drop-zone .icon svg { opacity: 0.4; }
+  #drop-zone .prompt {
+    text-align: center;
+    line-height: 1.7;
+  }
+  #drop-zone .prompt .big {
+    font-size: 13px;
+    color: var(--text);
+    letter-spacing: 0.05em;
+  }
+  #drop-zone .prompt .small {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+  }
+  #drop-zone:active .icon { border-color: var(--amber); }
+ 
+  #file-input { display: none; }
+ 
+  /* ── CELL HIGHLIGHT FLASH ── */
+  #flash {
+    position: absolute;
+    pointer-events: none;
+    border: 2px solid var(--amber);
+    border-radius: 1px;
+    opacity: 0;
+    transition: opacity 0.08s;
+  }
+  #flash.show { opacity: 1; }
+ 
+  /* ── SELECTION BAR ── */
+  #sel-bar {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  #sel-bar.visible { display: flex; }
+  .sel-count {
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    flex: 1;
+  }
+  button.sel-btn {
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-radius: 3px;
+    padding: 5px 12px;
+    cursor: pointer;
+    border: 1px solid;
+    transition: background 0.15s;
+  }
+  button.sel-btn.zoom {
+    background: var(--amber-dim);
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  button.sel-btn.zoom:active { background: rgba(232,168,48,0.32); }
+  button.sel-btn.clear {
+    background: none;
+    border-color: var(--border);
+    color: var(--text-dim);
+  }
+  button.sel-btn.clear:active { border-color: #888; color: var(--text); }
+ 
+  /* ── COORD READOUT ── */
+  #readout {
+    position: absolute;
+    bottom: 12px;
+    right: 14px;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+    pointer-events: none;
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+ 
+  <header>
+    <div class="title-block">
+      <span class="label">Instrument</span>
+      <span class="name">Grid Reference</span>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group" id="grid-ctrl">
+        <span class="lbl">Grid</span>
+        <button class="step" id="grid-dn" onclick="adjustGrid(-1)">−</button>
+        <span class="val" id="grid-val">3</span>
+        <button class="step" id="grid-up" onclick="adjustGrid(1)">+</button>
+      </div>
+      <div class="color-swatches">
+        <span class="lbl">Line</span>
+        <button class="swatch sw-light"   onclick="setColor('light')"   title="Light"></button>
+        <button class="swatch sw-neutral active" onclick="setColor('neutral')" title="Neutral"></button>
+        <button class="swatch sw-dark"    onclick="setColor('dark')"    title="Dark"></button>
+        <button class="swatch sw-pink"    onclick="setColor('pink')"    title="Hot Pink"></button>
+      </div>
+      <button class="action" onclick="document.getElementById('file-input').click()">
+        Load Image
+      </button>
+      <input type="file" id="file-input" accept="image/*">
+    </div>
+  </header>
+ 
+  <div id="breadcrumb"></div>
+  <div id="sel-bar"></div>
+ 
+  <div id="canvas-wrap">
+ 
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#e8a830" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M3 9h18M9 3v18M15 3v18M3 15h18"/>
+        </svg>
+      </div>
+      <div class="prompt">
+        <div class="big">Tap to load an image</div>
+        <div class="small">jpg · png · heic · any format</div>
+      </div>
+    </div>
+ 
+    <canvas id="canvas" style="display:none;"></canvas>
+    <div id="readout"></div>
+  </div>
+ 
+</div>
+ 
+<script>
+const canvas  = document.getElementById('canvas');
+const ctx     = canvas.getContext('2d');
+const wrap    = document.getElementById('canvas-wrap');
+const fileIn  = document.getElementById('file-input');
+const dropZ   = document.getElementById('drop-zone');
+const bread   = document.getElementById('breadcrumb');
+const selBar  = document.getElementById('sel-bar');
+const gridVal = document.getElementById('grid-val');
+const gridDn  = document.getElementById('grid-dn');
+const readout = document.getElementById('readout');
+ 
+let img       = null;
+let gridN     = 3;
+let viewStack = [];        // [{fx, fy, fw, fh, label}, ...]  fractional coords
+let selection = new Set(); // "row,col" string keys
+let gridColor = '#e8a830';
+ 
+const COLOR_MAP = {
+  light:   '#ffffff',
+  neutral: '#e8a830',
+  dark:    '#111111',
+  pink:    '#ff2d78',
+};
+ 
+// ── COLOR ────────────────────────────────────────────────────────────────────
+function setColor(name) {
+  gridColor = COLOR_MAP[name];
+  document.querySelectorAll('button.swatch').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.sw-${name}`).classList.add('active');
+  render();
+}
+window.setColor = setColor;
+ 
+// ── FILE LOAD ────────────────────────────────────────────────────────────────
+fileIn.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    const i = new Image();
+    i.onload = () => {
+      img = i;
+      viewStack = [];
+      selection.clear();
+      sizeCanvas();
+      render();
+      canvas.style.display  = 'block';
+      dropZ.style.display   = 'none';
+      readout.style.display = 'block';
+      updateBreadcrumb();
+      updateSelBar();
+    };
+    i.src = evt.target.result;
+  };
+  reader.readAsDataURL(file);
+  fileIn.value = '';
+});
+ 
+// ── SIZING ───────────────────────────────────────────────────────────────────
+function sizeCanvas() {
+  if (!img) return;
+  const { sw, sh } = sourceRect();
+  const aspect = sw / sh;
+  const maxW = wrap.clientWidth  - 24;
+  const maxH = wrap.clientHeight - 24;
+  const w = (maxW / maxH > aspect) ? Math.min(maxH * aspect, maxW) : maxW;
+  const h = w / aspect;
+  canvas.width  = Math.round(w);
+  canvas.height = Math.round(h);
+}
+ 
+window.addEventListener('resize', () => {
+  if (!img) return;
+  sizeCanvas();
+  render();
+});
+ 
+// ── SOURCE RECT ───────────────────────────────────────────────────────────────
+// Walk the stack, each entry compounding as a fraction of the parent region
+function sourceRect() {
+  let sx = 0, sy = 0, sw = img.width, sh = img.height;
+  for (const { fx, fy, fw, fh } of viewStack) {
+    sx += fx * sw;
+    sy += fy * sh;
+    sw *= fw;
+    sh *= fh;
+  }
+  return { sx, sy, sw, sh };
+}
+ 
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function render() {
+  if (!img) return;
+  const cw = canvas.width, ch = canvas.height;
+  ctx.clearRect(0, 0, cw, ch);
+ 
+  const { sx, sy, sw, sh } = sourceRect();
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+ 
+  // Selection highlights — drawn before grid lines so lines sit on top
+  if (selection.size > 0) {
+    const cellW = cw / gridN;
+    const cellH = ch / gridN;
+    ctx.save();
+    for (const key of selection) {
+      const [r, c] = key.split(',').map(Number);
+      const x = c * cellW, y = r * cellH;
+      ctx.fillStyle   = gridColor;
+      ctx.globalAlpha = 0.20;
+      ctx.fillRect(x, y, cellW, cellH);
+      ctx.strokeStyle = gridColor;
+      ctx.globalAlpha = 0.95;
+      ctx.lineWidth   = 2.5;
+      ctx.strokeRect(x + 1.5, y + 1.5, cellW - 3, cellH - 3);
+    }
+    ctx.restore();
+  }
+ 
+  const alpha = viewStack.length === 0 ? 0.82 : 0.72;
+  drawGrid(0, 0, cw, ch, gridN, gridColor, alpha);
+}
+ 
+function drawGrid(x, y, w, h, n, color, alpha) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = 1;
+ 
+  for (let i = 1; i < n; i++) {
+    const isCenter = (n % 2 === 1) && (i === Math.floor(n / 2));
+    ctx.lineWidth   = isCenter ? 1.5 : 1;
+    ctx.globalAlpha = isCenter ? Math.min(alpha * 1.4, 1) : alpha;
+ 
+    const px = x + (w / n) * i;
+    const py = y + (h / n) * i;
+    ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py); ctx.stroke();
+  }
+ 
+  ctx.globalAlpha = alpha * 0.7;
+  ctx.lineWidth   = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.restore();
+}
+ 
+// ── INTERACTION ──────────────────────────────────────────────────────────────
+function getCanvasPos(e) {
+  const r = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: (clientX - r.left) * (canvas.width  / r.width),
+    y: (clientY - r.top)  * (canvas.height / r.height)
+  };
+}
+ 
+function hitTest(e) {
+  const pos = getCanvasPos(e);
+  const col = Math.min(Math.floor(pos.x / (canvas.width  / gridN)), gridN - 1);
+  const row = Math.min(Math.floor(pos.y / (canvas.height / gridN)), gridN - 1);
+  return { row, col };
+}
+ 
+canvas.addEventListener('pointerdown', e => {
+  if (!img) return;
+  e.preventDefault();
+});
+ 
+canvas.addEventListener('pointerup', e => {
+  if (!img) return;
+  e.preventDefault();
+  const { row, col } = hitTest(e);
+  const key = `${row},${col}`;
+  if (selection.has(key)) {
+    selection.delete(key);
+  } else {
+    selection.add(key);
+  }
+  render();
+  updateSelBar();
+  updateReadout(row, col);
+});
+ 
+// ── ZOOM TO SELECTION ────────────────────────────────────────────────────────
+function zoomToSelection() {
+  if (selection.size === 0) return;
+  const cells = [...selection].map(k => {
+    const [r, c] = k.split(',').map(Number);
+    return { r, c };
+  });
+  const minRow = Math.min(...cells.map(c => c.r));
+  const maxRow = Math.max(...cells.map(c => c.r));
+  const minCol = Math.min(...cells.map(c => c.c));
+  const maxCol = Math.max(...cells.map(c => c.c));
+ 
+  const fx = minCol / gridN;
+  const fy = minRow / gridN;
+  const fw = (maxCol - minCol + 1) / gridN;
+  const fh = (maxRow - minRow + 1) / gridN;
+ 
+  const label = cells.length === 1
+    ? cellLabel(minRow, minCol)
+    : `${cellLabel(minRow, minCol)}–${cellLabel(maxRow, maxCol)}`;
+ 
+  viewStack.push({ fx, fy, fw, fh, label });
+  selection.clear();
+  sizeCanvas();
+  render();
+  updateBreadcrumb();
+  updateSelBar();
+}
+window.zoomToSelection = zoomToSelection;
+ 
+function clearSelection() {
+  selection.clear();
+  render();
+  updateSelBar();
+}
+window.clearSelection = clearSelection;
+ 
+function exitCell() {
+  viewStack.pop();
+  selection.clear();
+  sizeCanvas();
+  render();
+  updateBreadcrumb();
+  updateSelBar();
+}
+window.exitCell = exitCell;
+ 
+// ── BREADCRUMB & SEL BAR ──────────────────────────────────────────────────────
+function cellLabel(row, col) {
+  return String.fromCharCode(65 + col) + (row + 1);
+}
+ 
+function updateBreadcrumb() {
+  if (viewStack.length === 0) {
+    bread.classList.remove('visible');
+    return;
+  }
+  bread.classList.add('visible');
+  let html = '<span class="crumb">Full</span>';
+  viewStack.forEach((entry, i) => {
+    const active = i === viewStack.length - 1 ? ' active' : '';
+    html += `<span class="sep">›</span><span class="crumb${active}">${entry.label}</span>`;
+  });
+  html += `<button id="back-btn" onclick="exitCell()">← Back</button>`;
+  bread.innerHTML = html;
+}
+ 
+function updateSelBar() {
+  const n = selection.size;
+  if (n === 0) {
+    selBar.classList.remove('visible');
+    return;
+  }
+  selBar.classList.add('visible');
+  selBar.innerHTML = `
+    <span class="sel-count">${n} cell${n > 1 ? 's' : ''} selected</span>
+    <button class="sel-btn zoom" onclick="zoomToSelection()">Zoom →</button>
+    <button class="sel-btn clear" onclick="clearSelection()">✕ Clear</button>
+  `;
+}
+ 
+function updateReadout(row, col) {
+  const lbl = cellLabel(row, col);
+  readout.textContent = viewStack.length > 0 ? `sub ${lbl}` : lbl;
+}
+ 
+// ── GRID CONTROLS ─────────────────────────────────────────────────────────────
+function adjustGrid(delta) {
+  gridN = Math.max(2, Math.min(12, gridN + delta));
+  gridVal.textContent = gridN;
+  gridDn.disabled = gridN <= 2;
+  selection.clear();
+  render();
+  updateSelBar();
+}
+window.adjustGrid = adjustGrid;
+</script>
+</body>
+</html>
